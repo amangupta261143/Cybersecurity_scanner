@@ -1,6 +1,6 @@
 import { analyzePassword, type AnalysisResult } from "./password";
 
-const API_URL = (import.meta.env.VITE_API_URL as string | undefined) || "/api/analyze";
+const API_URL = (import.meta.env['VITE_API_URL'] as string | undefined) || "/api/analyze";
 
 /** Calls the backend analyzer; falls back to local analysis if offline. */
 export async function analyzeRemote(password: string): Promise<{ result: AnalysisResult; source: "api" | "local" }> {
