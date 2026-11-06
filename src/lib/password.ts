@@ -130,12 +130,12 @@ export function generatePassword(): string {
     return (a[0] ?? 0) % n;
   };
   for (let attempt = 0; attempt < 50; attempt++) {
-    const chars = sets.map((s) => s[rnd(s.length)]);
+    const chars: string[] = sets.map((s) => s.charAt(rnd(s.length)));
     const len = 8 + rnd(2);
-    while (chars.length < len) chars.push(all[rnd(all.length)]);
+    while (chars.length < len) chars.push(all.charAt(rnd(all.length)));
     for (let i = chars.length - 1; i > 0; i--) {
       const j = rnd(i + 1);
-      [chars[i], chars[j]] = [chars[j], chars[i]];
+      const tmp = chars[i]!; chars[i] = chars[j]!; chars[j] = tmp;
     }
     const pw = chars.join("");
     if (analyzePassword(pw).strength === "Strong") return pw;
