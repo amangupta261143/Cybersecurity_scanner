@@ -7,6 +7,8 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
 export default defineConfig({
+  // Pre-bundle chart lib so Vite doesn't re-optimize mid-session (caused duplicate React copies).
+  vite: { optimizeDeps: { include: ["recharts", "sonner", "lucide-react"] } },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

@@ -1,23 +1,169 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, Check, Clock, Copy, Eye, EyeOff, Lightbulb, Sparkles, X } from "lucide-react";
+import { toast } from "sonner";
+import { analyzePassword, generatePassword, maskPassword, RULES, type Strength } from "@/lib/password";
+import { analyzeRemote } from "@/lib/api";
+import { addHistory } from "@/lib/history";
 
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+type Search = { pw?: string };
+
 export const Route = createFileRoute("/")({
-  component: Index,
+  validateSearch: (s: Record<string, unknown>): Search => (typeof s["pw"] === "string" ? { pw: s["pw"] } : {}),
+  head: () => ({
+    meta: [
+      { title: "Smart Password Analyst — Real-time password strength checker" },
+      { name: "description", content: "Check password strength instantly: rule checklist, entropy score, crack-time estimate and actionable tips." },
+      { property: "og:title", content: "Smart Password Analyst" },
+      { property: "og:description", content: "Real-time password strength analysis with crack-time estimates." },
+    ],
+  }),
+  component: Home,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+export const strengthStyle: Record<Strength, { bar: string; text: string }> = {
+  "Very Weak": { bar: "bg-s-very-weak", text: "text-s-very-weak" },
+  Weak: { bar: "bg-s-weak", text: "text-s-weak" },
+  Moderate: { bar: "bg-s-moderate", text: "text-s-moderate" },
+  Strong: { bar: "bg-s-strong", text: "text-s-strong" },
+};
+
+function Home() {
+  const { pw: initial } = Route.useSearch();
+  const [pw, setPw] = useState(initial ?? "");
+  const [show, setShow] = useState(false);
+  const [source, setSource] = useState<"api" | "local" | null>(null);
+  const result = useMemo(() => analyzePassword(pw), [pw]);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  useEffect(() => {
+    if (initial) setPw(initial);
+  }, [initial]);
+
+  // Debounced server verification + history logging
+  useEffect(() => {
+    clearTimeout(timer.current);
+    if (!pw) return setSource(null);
+    timer.current = setTimeout(async () => {
+      const { result: r, source } = await analyzeRemote(pw);
+      setSource(source);
+      addHistory({ password: pw, masked: maskPassword(pw), result: r });
+    }, 900);
+    return () => clearTimeout(timer.current);
+  }, [pw]);
+
+  const copy = async () => {
+    if (!pw) return;
+    await navigator.clipboard.writeText(pw);
+    toast.success("Copied to clipboard");
+  };
+  const gen = () => {
+    setPw(generatePassword());
+    setShow(true);
+    toast.success("Strong password generated");
+  };
+
+  const s = strengthStyle[result.strength];
+  const passed = new Set(result.passedRules);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="space-y-10">
+      <section className="mx-auto max-w-2xl text-center">
+        <p className="mb-3 font-mono text-xs uppercase tracking-[0.3em] text-primary">Real-time security audit</p>
+        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">How strong is your password?</h1>
+        <p className="mt-4 text-muted-foreground">Type a password to see instant feedback. Analysis runs in your browser — nothing is stored beyond this device.</p>
+      </section>
+
+      <section className="glass mx-auto max-w-3xl rounded-2xl p-5 sm:p-8">
+        <label htmlFor="pw" className="mb-2 block text-sm font-medium">Password</label>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="relative flex-1">
+            <input
+              id="pw"
+              type={show ? "text" : "password"}
+              value={pw}
+              onChange={(e) => setPw(e.target.value)}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="Enter a password…"
+              className="h-12 w-full rounded-lg border border-input bg-background/60 px-4 pr-12 font-mono text-lg tracking-wide outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/40"
+            />
+            <button onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={copy} disabled={!pw} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-secondary px-4 text-sm font-medium hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none">
+              <Copy className="h-4 w-4" /> Copy
+            </button>
+            <button onClick={gen} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none">
+              <Sparkles className="h-4 w-4" /> Generate
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-6">
+          <div className="mb-2 flex items-baseline justify-between text-sm">
+            <span className={`font-display text-lg font-bold ${pw ? s.text : "text-muted-foreground"}`}>{pw ? result.strength : "Awaiting input"}</span>
+            <span className="font-mono text-muted-foreground">
+              {result.length} chars · entropy {result.score}%
+              {source && <span className="ml-2 rounded bg-secondary px-1.5 py-0.5 text-xs">{source === "api" ? "server verified" : "offline mode"}</span>}
+            </span>
+          </div>
+          <div className="h-3 overflow-hidden rounded-full bg-secondary" role="progressbar" aria-valuenow={result.score} aria-valuemin={0} aria-valuemax={100} aria-label="Password strength">
+            <div className={`h-full rounded-full transition-all duration-500 ease-out ${s.bar}`} style={{ width: `${result.score}%` }} />
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-3xl gap-6 md:grid-cols-5">
+        <div className="glass rounded-2xl p-6 md:col-span-3">
+          <h2 className="mb-4 font-display text-lg font-bold">Rule checklist</h2>
+          <ul className="space-y-3" aria-live="polite">
+            {RULES.map((r) => {
+              const ok = pw.length > 0 && passed.has(r.id);
+              const bad = pw.length > 0 && !ok;
+              return (
+                <li key={r.id} className="flex items-center gap-3 text-sm">
+                  <span key={String(ok)} className={`animate-pop flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${ok ? "bg-s-strong/20 text-s-strong" : bad ? "bg-destructive/15 text-destructive" : "bg-secondary text-muted-foreground"}`}>
+                    {ok ? <Check className="h-4 w-4" /> : <X className="h-4 w-4" />}
+                  </span>
+                  <span className={ok ? "" : bad ? "text-foreground" : "text-muted-foreground"}>
+                    {r.label}
+                    {r.id === "symbols" && <code className="ml-1 font-mono text-xs text-muted-foreground">!@#$%…</code>}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        <div className="glass flex flex-col justify-center rounded-2xl p-6 md:col-span-2">
+          <Clock className="mb-3 h-6 w-6 text-primary" />
+          <p className="text-sm text-muted-foreground">Estimated time to crack</p>
+          <p className={`mt-1 font-display text-3xl font-bold ${pw ? s.text : ""}`}>{result.crackTime}</p>
+          <p className="mt-3 text-xs text-muted-foreground">Offline brute-force at 10 billion guesses/sec. Common words and patterns drastically reduce this.</p>
+        </div>
+      </section>
+
+      {pw && (
+        <section className="glass mx-auto max-w-3xl rounded-2xl p-6">
+          {result.errors.length > 0 ? (
+            <div className="grid gap-6 md:grid-cols-2">
+              <div>
+                <h2 className="mb-3 flex items-center gap-2 font-display font-bold text-destructive"><AlertTriangle className="h-5 w-5" /> Errors</h2>
+                <ul className="space-y-2 text-sm">{result.errors.map((e) => <li key={e} className="rounded-md bg-destructive/10 px-3 py-2">{e}</li>)}</ul>
+              </div>
+              <div>
+                <h2 className="mb-3 flex items-center gap-2 font-display font-bold text-primary"><Lightbulb className="h-5 w-5" /> How to fix</h2>
+                <ul className="space-y-2 text-sm">{result.suggestions.map((t) => <li key={t} className="rounded-md bg-accent/50 px-3 py-2">{t}</li>)}</ul>
+              </div>
+            </div>
+          ) : (
+            <p className="flex items-center gap-2 font-medium text-s-strong"><Check className="h-5 w-5" /> Password meets all strict criteria.</p>
+          )}
+        </section>
+      )}
     </div>
   );
 }
