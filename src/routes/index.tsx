@@ -9,7 +9,7 @@ import { addHistory } from "@/lib/history";
 type Search = { pw?: string };
 
 export const Route = createFileRoute("/")({
-  validateSearch: (s: Record<string, unknown>): Search => ({ pw: typeof s.pw === "string" ? s.pw : undefined }),
+  validateSearch: (s: Record<string, unknown>): Search => (typeof s["pw"] === "string" ? { pw: s["pw"] } : {}),
   head: () => ({
     meta: [
       { title: "Smart Password Analyst — Real-time password strength checker" },
