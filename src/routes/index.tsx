@@ -1,8 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, Clock, Copy, Eye, EyeOff, Lightbulb, Sparkles, X } from "lucide-react";
+import { AlertTriangle, ArrowUpRight, Check, Clock, Copy, Eye, EyeOff, Lightbulb, Link2, Mail, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
-import { analyzePassword, generatePassword, maskPassword, RULES, type Strength } from "@/lib/password";
+import { analyzePassword, generatePassword, maskPassword, RULES, type Strength } from "@/services/passwordService";
+import { Button } from "@/components/ui/button";
 import { analyzeRemote } from "@/lib/api";
 import { addHistory } from "@/lib/history";
 
@@ -12,10 +13,12 @@ export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): Search => (typeof s["pw"] === "string" ? { pw: s["pw"] } : {}),
   head: () => ({
     meta: [
-      { title: "Smart Password Analyst — Real-time password strength checker" },
+      { title: "Password Analyzer — CyberShield Analyst" },
       { name: "description", content: "Check password strength instantly: rule checklist, entropy score, crack-time estimate and actionable tips." },
-      { property: "og:title", content: "Smart Password Analyst" },
+      { property: "og:title", content: "CyberShield Analyst Password Analyzer" },
       { property: "og:description", content: "Real-time password strength analysis with crack-time estimates." },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: Home,
@@ -43,19 +46,21 @@ function Home() {
   // Debounced server verification + history logging
   useEffect(() => {
     clearTimeout(timer.current);
+    let cancelled = false;
     if (!pw) return setSource(null);
     timer.current = setTimeout(async () => {
       const { result: r, source } = await analyzeRemote(pw);
+      if (cancelled) return;
       setSource(source);
       addHistory({ password: pw, masked: maskPassword(pw), result: r });
     }, 900);
-    return () => clearTimeout(timer.current);
+    return () => { cancelled = true; clearTimeout(timer.current); };
   }, [pw]);
 
   const copy = async () => {
     if (!pw) return;
-    await navigator.clipboard.writeText(pw);
-    toast.success("Copied to clipboard");
+    try { await navigator.clipboard.writeText(pw); toast.success("Copied to clipboard"); }
+    catch { toast.error("Clipboard unavailable. Select and copy the password manually."); }
   };
   const gen = () => {
     setPw(generatePassword());
@@ -70,8 +75,9 @@ function Home() {
     <div className="space-y-10">
       <section className="mx-auto max-w-2xl text-center">
         <p className="mb-3 font-mono text-xs uppercase tracking-[0.3em] text-primary">Real-time security audit</p>
-        <h1 className="font-display text-4xl font-bold tracking-tight sm:text-5xl">How strong is your password?</h1>
-        <p className="mt-4 text-muted-foreground">Type a password to see instant feedback. Analysis runs in your browser — nothing is stored beyond this device.</p>
+        <h1 className="font-display text-4xl font-bold sm:text-5xl">CyberShield Analyst</h1>
+        <p className="mt-4 text-muted-foreground">Advanced Password Analyzer · 9–11 characters</p>
+        <p className="mt-2 text-xs text-muted-foreground">Local checks by default. Audit history never retains the full password.</p>
       </section>
 
       <section className="glass mx-auto max-w-3xl rounded-2xl p-5 sm:p-8">
@@ -88,22 +94,22 @@ function Home() {
               placeholder="Enter a password…"
               className="h-12 w-full rounded-lg border border-input bg-background/60 px-4 pr-12 font-mono text-lg tracking-wide outline-none transition focus:border-primary focus:ring-2 focus:ring-ring/40"
             />
-            <button onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-2 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <Button variant="ghost" size="icon" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"} className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground">
               {show ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-            </button>
+            </Button>
           </div>
           <div className="flex gap-2">
-            <button onClick={copy} disabled={!pw} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-secondary px-4 text-sm font-medium hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none">
+            <Button variant="secondary" onClick={copy} disabled={!pw} aria-label="Copy to Clipboard" className="h-12 flex-1 sm:flex-none">
               <Copy className="h-4 w-4" /> Copy
-            </button>
-            <button onClick={gen} className="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-none">
+            </Button>
+            <Button onClick={gen} aria-label="Generate Strong Password" title="Generate Strong Password" className="h-12 flex-1 sm:flex-none">
               <Sparkles className="h-4 w-4" /> Generate
-            </button>
+            </Button>
           </div>
         </div>
 
         <div className="mt-6">
-          <div className="mb-2 flex items-baseline justify-between text-sm">
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-sm">
             <span className={`font-display text-lg font-bold ${pw ? s.text : "text-muted-foreground"}`}>{pw ? result.strength : "Awaiting input"}</span>
             <span className="font-mono text-muted-foreground">
               {result.length} chars · entropy {result.score}%
@@ -114,6 +120,12 @@ function Home() {
             <div className={`h-full rounded-full transition-all duration-500 ease-out ${s.bar}`} style={{ width: `${result.score}%` }} />
           </div>
         </div>
+        {result.leakedPattern && <p role="alert" className="mt-4 flex items-start gap-2 text-sm text-destructive"><AlertTriangle className="h-5 w-5 shrink-0" />Leaked credential simulation: this common pattern resembles widely leaked passwords. No breach database was queried.</p>}
+      </section>
+
+      <section className="mx-auto grid max-w-3xl gap-4 sm:grid-cols-2" aria-label="Security scanners">
+        <Button asChild variant="outline" className="h-auto justify-between whitespace-normal p-5"><Link to="/link-checker"><span className="flex items-center gap-3"><Link2 className="text-primary" /><span className="text-left"><span className="block font-display text-lg font-bold">Link Checker</span><span className="text-xs text-muted-foreground">Domains, redirects & phishing risks</span></span></span><ArrowUpRight /></Link></Button>
+        <Button asChild variant="outline" className="h-auto justify-between whitespace-normal p-5"><Link to="/email-checker"><span className="flex items-center gap-3"><Mail className="text-primary" /><span className="text-left"><span className="block font-display text-lg font-bold">Email Checker</span><span className="text-xs text-muted-foreground">Senders, messages & attachments</span></span></span><ArrowUpRight /></Link></Button>
       </section>
 
       <section className="mx-auto grid max-w-3xl gap-6 md:grid-cols-5">
