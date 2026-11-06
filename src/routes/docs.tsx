@@ -1,52 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { RULES } from "@/lib/password";
-
-export const Route = createFileRoute("/docs")({
-  head: () => ({
-    meta: [
-      { title: "Documentation — Smart Password Analyst" },
-      { name: "description", content: "Validation rules, scoring method and the POST /api/analyze API contract." },
-      { property: "og:title", content: "Smart Password Analyst Docs" },
-      { property: "og:description", content: "Rules, scoring and API reference for the password analyzer." },
-    ],
-  }),
-  component: Docs,
-});
-
-const req = `POST /api/analyze
-Content-Type: application/json
-
-{ "password": "samplePassword" }`;
-
-const res = `{
-  "length": 8,
-  "isValidLength": true,
-  "score": 85,
-  "strength": "Strong",
-  "crackTime": "4 months",
-  "passedRules": ["uppercase", "lowercase", "numbers", "symbols", "length"],
-  "errors": [],
-  "suggestions": ["Password meets all strict criteria."]
-}`;
-
+import { RULES } from "@/services/passwordService";
+export const Route = createFileRoute("/docs")({ head: () => ({ meta: [
+  { title: "Scanner Reference — CyberShield Analyst" }, { name: "description", content: "CyberShield password rules, scanner limitations, local history privacy and optional API contracts." },
+  { property: "og:title", content: "CyberShield Analyst Reference" }, { property: "og:description", content: "Security rules, heuristic scan limitations and optional service configuration." },
+  { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
+] }), component: Docs });
 function Docs() {
-  return (
-    <article className="mx-auto max-w-3xl space-y-8">
-      <h1 className="font-display text-3xl font-bold">Documentation</h1>
-      <section className="glass rounded-2xl p-6">
-        <h2 className="mb-3 font-display text-xl font-bold">Validation rules</h2>
-        <ul className="space-y-2 text-sm">{RULES.map((r) => <li key={r.id}><code className="mr-2 font-mono text-primary">{r.id}</code>{r.label}</li>)}</ul>
-      </section>
-      <section className="glass rounded-2xl p-6 text-sm leading-relaxed">
-        <h2 className="mb-3 font-display text-xl font-bold">Scoring</h2>
-        <p>The score (0–100%) blends character-pool entropy (60%) with rules passed (40%). Common words cap it at 20, out-of-range length at 45, sequences at 60. Strength: <b>Strong</b> ≥ 80 with every rule passed, <b>Moderate</b> ≥ 55, <b>Weak</b> ≥ 30, otherwise <b>Very Weak</b>. Crack time assumes 10 billion guesses per second.</p>
-      </section>
-      <section className="glass rounded-2xl p-6">
-        <h2 className="mb-3 font-display text-xl font-bold">API</h2>
-        <p className="mb-3 text-sm text-muted-foreground">Base URL is set by <code className="font-mono">VITE_API_URL</code>, defaulting to <code className="font-mono">/api/analyze</code>. If the API is unreachable the app analyzes locally.</p>
-        <pre className="mb-4 overflow-x-auto rounded-lg bg-background/70 p-4 font-mono text-xs">{req}</pre>
-        <pre className="overflow-x-auto rounded-lg bg-background/70 p-4 font-mono text-xs">{res}</pre>
-      </section>
-    </article>
-  );
+  return <article className="mx-auto max-w-3xl space-y-8"><h1 className="font-display text-3xl font-bold">Scanner Reference</h1>
+    <section className="space-y-3 border-b border-border pb-6"><h2 className="font-display text-xl font-bold">Password rules</h2><ul className="space-y-2 text-sm">{RULES.map(r => <li key={r.id}><code className="mr-2 text-primary">{r.id}</code>{r.label}</li>)}</ul><p className="text-sm text-muted-foreground">The 0–100 score blends character-pool entropy (60%) and rules passed (40%), normalized to an 11-character password. Dictionary words cap it at 20, invalid length at 45, and sequences at 60. Strong requires every rule and a score of at least 80. Crack-time estimates assume 10 billion guesses per second and are not predictions of real attacks. Leaked credential warnings are simulations only.</p></section>
+    <section className="space-y-3 border-b border-border pb-6"><h2 className="font-display text-xl font-bold">Assessment limitations</h2><p className="text-sm text-muted-foreground">Link checks inspect URL structure without visiting destinations. Email checks inspect sender addresses, pasted text and attachment names—not full headers or file contents. Safe or clean verdicts mean no common heuristic indicators were found; they cannot prove authenticity or detect every threat. Suspicious link counts reflect warnings, not actual blocking.</p></section>
+    <section className="space-y-3 border-b border-border pb-6"><h2 className="font-display text-xl font-bold">Privacy & audit data</h2><p className="text-sm text-muted-foreground">The latest 200 audit results are stored in this browser. Full passwords and email bodies are not retained. Legacy password history is re-evaluated under the current rules and its plaintext records removed. Link audits retain the domain only; email sender identifiers are masked. Findings may contain sensitive snippets, including in JSON exports. Clear All Data removes all audit records, but leaves your theme preference.</p></section>
+    <section className="space-y-3"><h2 className="font-display text-xl font-bold">Optional API integration</h2><p className="text-sm text-muted-foreground">No live threat service is connected. Without configuration, all checks run locally. Set VITE_LINK_API_URL to /api/check-link and VITE_EMAIL_API_URL to /api/check-email only when those endpoints are provided by your deployment. Set VITE_API_URL for a configured password endpoint. Configured services receive the submitted input; do not include private API keys in browser configuration. Failed or invalid link/email responses fall back to local assessment after three seconds.</p><pre className="overflow-x-auto rounded-lg bg-secondary p-4 text-xs">{`POST /api/check-link\n{ "url": "https://example.com" }\n\nPOST /api/check-email\n{ "mode": "body", "sender": "", "body": "Message text", "attachments": "invoice.pdf" }\n\nExpected link/email response:\n{\n  "level": "Safe", "verdict": "Genuine / Safe", "score": 0,\n  "findings": [],\n  "checks": [{ "label": "Protocol check", "passed": true, "detail": "HTTPS" }],\n  "advice": ["Verify the destination before sharing sensitive information."]\n}`}</pre></section>
+  </article>;
 }

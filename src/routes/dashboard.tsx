@@ -1,158 +1,45 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Activity, Download, Gauge, RotateCcw, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { clearHistory, removeHistory, useHistory } from "@/lib/history";
-import { RULES, type Strength } from "@/lib/password";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+import { Activity, Download, Gauge, MailWarning, ShieldAlert, Trash2 } from "lucide-react";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
+import { clearHistory, removeHistory, useHistory, type AuditType } from "@/lib/history";
+import { Button } from "@/components/ui/button";
+import { threatStyle } from "@/components/ScanResultPanel";
 
-export const Route = createFileRoute("/dashboard")({
-  head: () => ({
-    meta: [
-      { title: "Dashboard — Smart Password Analyst" },
-      { name: "description", content: "Password health analytics: strength distribution, rule failure rates and your analysis history." },
-      { property: "og:title", content: "Password Health Dashboard" },
-      { property: "og:description", content: "Analytics on every password you've tested, stored privately on your device." },
-    ],
-  }),
-  component: Dashboard,
-});
-
-const badge: Record<Strength, string> = {
-  "Very Weak": "bg-s-very-weak/15 text-s-very-weak",
-  Weak: "bg-s-weak/15 text-s-weak",
-  Moderate: "bg-s-moderate/15 text-s-moderate",
-  Strong: "bg-s-strong/15 text-s-strong",
-};
-
+export const Route = createFileRoute("/dashboard")({ head: () => ({ meta: [
+  { title: "Security Dashboard — CyberShield Analyst" }, { name: "description", content: "Unified local audit history for passwords, links and emails with filters and JSON export." },
+  { property: "og:title", content: "CyberShield Analyst Security Dashboard" }, { property: "og:description", content: "Review password strength, suspicious links and phishing email assessments." },
+  { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" },
+] }), component: Dashboard });
 function Dashboard() {
   const history = useHistory();
-  const navigate = useNavigate();
+  const [filter, setFilter] = useState<AuditType | "all">("all");
   const total = history.length;
-  const avg = total ? Math.round(history.reduce((a, h) => a + h.result.score, 0) / total) : 0;
-  const secure = history.filter((h) => h.result.strength === "Strong").length;
-  const securePct = total ? Math.round((secure / total) * 100) : 0;
-
-  const failures = RULES.map((r) => ({
-    name: r.error.replace("Missing ", "").replace("Contains a ", ""),
-    full: r.error,
-    rate: total ? Math.round((history.filter((h) => !h.result.passedRules.includes(r.id)).length / total) * 100) : 0,
-  }));
-  const top = [...failures].sort((a, b) => b.rate - a.rate)[0];
-
-  const dist = [
-    { name: "Weak", value: history.filter((h) => h.result.strength === "Weak" || h.result.strength === "Very Weak").length, color: "var(--chart-1)" },
-    { name: "Medium", value: history.filter((h) => h.result.strength === "Moderate").length, color: "var(--chart-2)" },
-    { name: "Strong", value: secure, color: "var(--chart-3)" },
-  ];
-
-  const exportJson = () => {
-    const data = history.map(({ password: _p, ...rest }) => rest);
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `password-history-${Date.now()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-  };
-
+  const index = total ? Math.round(history.reduce((sum, h) => sum + h.safetyScore, 0) / total) : 0;
   const metrics = [
-    { icon: Activity, label: "Passwords checked", value: total },
-    { icon: Gauge, label: "Average strength", value: `${avg}%` },
-    { icon: ShieldAlert, label: "Top vulnerability", value: total && top && top.rate ? top.full : "—", small: true },
-    { icon: ShieldCheck, label: "Secure vs insecure", value: `${securePct}% / ${total ? 100 - securePct : 0}%` },
+    { icon: Activity, label: "Passwords Checked", value: history.filter(h => h.type === "password").length },
+    { icon: ShieldAlert, label: "Suspicious Links Blocked", value: history.filter(h => h.type === "link" && h.level !== "Safe").length, note: "Flagged for avoidance; no network blocking" },
+    { icon: MailWarning, label: "Phishing Emails Flagged", value: history.filter(h => h.type === "email" && h.verdict === "Likely Phishing").length },
+    { icon: Gauge, label: "Overall Safety Index", value: total ? `${index}%` : "—", note: "Average audit safety score" },
   ];
-
-  return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="font-display text-3xl font-bold">Password health</h1>
-        <p className="mt-1 text-muted-foreground">Everything here lives only in this browser.</p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {metrics.map((m) => (
-          <div key={m.label} className="glass rounded-2xl p-5">
-            <m.icon className="mb-3 h-5 w-5 text-primary" />
-            <p className="text-sm text-muted-foreground">{m.label}</p>
-            <p className={`mt-1 font-display font-bold ${m.small ? "text-lg" : "text-3xl"}`}>{m.value}</p>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-5">
-        <div className="glass rounded-2xl p-6 lg:col-span-2">
-          <h2 className="mb-4 font-display font-bold">Strength distribution</h2>
-          {total ? (
-            <div className="h-56">
-              <ResponsiveContainer>
-                <PieChart>
-                  <Pie data={dist} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3} stroke="none">
-                    {dist.map((d) => <Cell key={d.name} fill={d.color} />)}
-                  </Pie>
-                  <Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--foreground)" }} />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          ) : <Empty />}
-          <div className="mt-2 flex justify-center gap-4 text-sm">
-            {dist.map((d) => <span key={d.name} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: d.color }} />{d.name} ({d.value})</span>)}
-          </div>
-        </div>
-        <div className="glass rounded-2xl p-6 lg:col-span-3">
-          <h2 className="mb-4 font-display font-bold">Failure rate by rule</h2>
-          {total ? (
-            <div className="h-64">
-              <ResponsiveContainer>
-                <BarChart data={failures} layout="vertical" margin={{ left: 10 }}>
-                  <XAxis type="number" domain={[0, 100]} unit="%" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis type="category" dataKey="name" width={150} stroke="var(--muted-foreground)" fontSize={12} />
-                  <Tooltip cursor={{ fill: "var(--secondary)" }} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 8, color: "var(--foreground)" }} />
-                  <Bar dataKey="rate" fill="var(--primary)" radius={[0, 6, 6, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          ) : <Empty />}
-        </div>
-      </div>
-
-      <div className="glass rounded-2xl p-6">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display font-bold">Recent analysis</h2>
-          <div className="flex gap-2">
-            <button onClick={exportJson} disabled={!total} className="inline-flex items-center gap-2 rounded-lg border border-border bg-secondary px-3 py-2 text-sm hover:bg-accent disabled:opacity-40"><Download className="h-4 w-4" /> Export JSON</button>
-            <button onClick={() => confirm("Clear all history?") && clearHistory()} disabled={!total} className="inline-flex items-center gap-2 rounded-lg bg-destructive/15 px-3 py-2 text-sm text-destructive hover:bg-destructive/25 disabled:opacity-40"><Trash2 className="h-4 w-4" /> Clear</button>
-          </div>
-        </div>
-        {total ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="text-muted-foreground">
-                <tr className="border-b border-border">
-                  <th className="py-2 pr-4 font-medium">Time</th><th className="py-2 pr-4 font-medium">Length</th><th className="py-2 pr-4 font-medium">Password</th><th className="py-2 pr-4 font-medium">Strength</th><th className="py-2 pr-4 font-medium">Errors</th><th className="py-2 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {history.slice(0, 50).map((h) => (
-                  <tr key={h.id} className="border-b border-border/50 last:border-0">
-                    <td className="py-3 pr-4 whitespace-nowrap text-muted-foreground">{new Date(h.timestamp).toLocaleString()}</td>
-                    <td className="py-3 pr-4 font-mono">{h.result.length}</td>
-                    <td className="py-3 pr-4 font-mono">{h.masked}</td>
-                    <td className="py-3 pr-4"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${badge[h.result.strength]}`}>{h.result.strength}</span></td>
-                    <td className="py-3 pr-4 text-muted-foreground">{h.result.errors.length ? h.result.errors.join(", ") : "None"}</td>
-                    <td className="py-3 text-right whitespace-nowrap">
-                      <button aria-label="Re-test" onClick={() => navigate({ to: "/", search: { pw: h.password } })} className="rounded-md p-2 hover:bg-secondary"><RotateCcw className="h-4 w-4" /></button>
-                      <button aria-label="Delete" onClick={() => removeHistory(h.id)} className="rounded-md p-2 text-destructive hover:bg-destructive/10"><Trash2 className="h-4 w-4" /></button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : <Empty />}
-      </div>
-    </div>
-  );
-}
-
-function Empty() {
-  return <p className="py-10 text-center text-sm text-muted-foreground">No passwords analyzed yet. Try one on the Home page.</p>;
+  const distribution = [
+    { name: "Safe / Strong", value: history.filter(h => h.level === "Safe").length, color: "var(--s-strong)" },
+    { name: "Warning", value: history.filter(h => h.level === "Warning").length, color: "var(--s-weak)" },
+    { name: "High risk", value: history.filter(h => h.level === "Malicious").length, color: "var(--destructive)" },
+  ];
+  const filtered = history.filter(h => filter === "all" || h.type === filter);
+  function exportLog() {
+    const blob = new Blob([JSON.stringify(history, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a"); anchor.href = url; anchor.download = `cybershield-audit-${Date.now()}.json`; anchor.click(); URL.revokeObjectURL(url);
+  }
+  return <div className="space-y-8">
+    <header><h1 className="font-display text-3xl font-bold">Security Dashboard</h1><p className="mt-2 text-sm text-muted-foreground">Device-only audit history · latest 200 assessments</p></header>
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{metrics.map(m => <div key={m.label} className="glass rounded-lg p-5"><m.icon className="mb-3 h-5 w-5 text-primary" /><p className="text-sm text-muted-foreground">{m.label}</p><p className="mt-1 font-display text-3xl font-bold">{m.value}</p>{m.note && <p className="mt-2 text-xs text-muted-foreground">{m.note}</p>}</div>)}</div>
+    <section className="grid items-center gap-6 border-y border-border py-6 md:grid-cols-2"><div><h2 className="font-display text-xl font-bold">Audit risk distribution</h2><ul className="mt-4 space-y-3">{distribution.map(d => <li key={d.name} className="flex items-center gap-2 text-sm"><span className="h-3 w-3 rounded-full" style={{ background: d.color }} />{d.name}<span className="ml-auto font-mono">{d.value}</span></li>)}</ul></div><div className="h-52 min-w-0">{total ? <ResponsiveContainer><PieChart><Pie data={distribution} dataKey="value" nameKey="name" innerRadius={55} outerRadius={85} paddingAngle={3} stroke="none">{distribution.map(d => <Cell key={d.name} fill={d.color} />)}</Pie><Tooltip contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", color: "var(--foreground)" }} /></PieChart></ResponsiveContainer> : <p className="py-20 text-center text-sm text-muted-foreground">No assessments yet</p>}</div></section>
+    <section className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-display text-xl font-bold">Audit log</h2><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={!total} onClick={exportLog}><Download />Export Audit Log (JSON)</Button><Button variant="destructive" disabled={!total} onClick={() => { if (confirm("Clear all password, link and email audit data from this device?")) clearHistory(); }}><Trash2 />Clear All Data</Button></div></div>
+      <div role="tablist" aria-label="Audit type" className="flex flex-wrap gap-2">{([['all', 'All'], ['password', 'Passwords'], ['link', 'Links'], ['email', 'Emails']] as const).map(([type, label]) => <Button key={type} role="tab" aria-selected={filter === type} aria-controls="audit-panel" variant={filter === type ? "secondary" : "ghost"} onClick={() => setFilter(type)}>{label}</Button>)}</div>
+      <div id="audit-panel" role="tabpanel" className="overflow-x-auto">{filtered.length ? <table className="w-full min-w-[650px] text-left text-sm"><thead className="border-b border-border text-muted-foreground"><tr><th className="py-3 pr-4">Time</th><th className="pr-4">Type</th><th className="pr-4">Identifier</th><th className="pr-4">Verdict</th><th className="pr-4">Safety</th><th><span className="sr-only">Delete</span></th></tr></thead><tbody>{filtered.map(h => <tr key={h.id} className="border-b border-border/50"><td className="whitespace-nowrap py-3 pr-4 text-xs text-muted-foreground">{new Date(h.timestamp).toLocaleString()}</td><td className="pr-4 capitalize">{h.type}</td><td className="max-w-48 break-all pr-4 font-mono text-xs">{h.masked}</td><td className="pr-4"><span className={`inline-block rounded-md px-2 py-1 text-xs ${threatStyle[h.level]}`}>{h.verdict}</span></td><td className="pr-4 font-mono">{h.safetyScore}%</td><td><Button variant="ghost" size="icon" aria-label="Delete audit" title="Delete audit" onClick={() => removeHistory(h.id)}><Trash2 className="text-destructive" /></Button></td></tr>)}</tbody></table> : <p className="py-12 text-center text-sm text-muted-foreground">No {filter === "all" ? "security" : filter} audits yet.</p>}</div>
+    </section>
+  </div>;
 }
