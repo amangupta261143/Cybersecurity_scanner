@@ -10,14 +10,15 @@ export interface AnalysisResult {
   passedRules: RuleId[];
   errors: string[];
   suggestions: string[];
+  leakedPattern: boolean;
 }
 
-export const MIN_LEN = 8;
-export const MAX_LEN = 9;
+export const MIN_LEN = 9;
+export const MAX_LEN = 11;
 export const SYMBOLS = "!@#$%^&*()_+-=[]{}|;:,.<>?";
 
 export const RULES: { id: RuleId; label: string; error: string; tip: string }[] = [
-  { id: "length", label: "Between 8 and 9 characters", error: "Length out of range", tip: "Keep the password exactly 8 or 9 characters long." },
+  { id: "length", label: "Between 9 and 11 characters", error: "Length out of range", tip: "Keep the password between 9 and 11 characters long." },
   { id: "uppercase", label: "At least one uppercase letter (A-Z)", error: "Missing uppercase letter", tip: "Swap one letter for a capital, e.g. 'k' → 'K'." },
   { id: "lowercase", label: "At least one lowercase letter (a-z)", error: "Missing lowercase letter", tip: "Include at least one lowercase letter." },
   { id: "numbers", label: "At least one digit (0-9)", error: "Missing digit", tip: "Replace a character with a digit, e.g. 'o' → '0'." },
@@ -44,7 +45,7 @@ function poolSize(pw: string): number {
   if (/[a-z]/.test(pw)) p += 26;
   if (/[A-Z]/.test(pw)) p += 26;
   if (/[0-9]/.test(pw)) p += 10;
-  if (/[^A-Za-z0-9]/.test(pw)) p += 32;
+  if ([...pw].some((c) => SYMBOLS.includes(c))) p += SYMBOLS.length;
   return p;
 }
 
@@ -77,7 +78,7 @@ export function analyzePassword(pw: string): AnalysisResult {
     uppercase: /[A-Z]/.test(pw),
     lowercase: /[a-z]/.test(pw),
     numbers: /[0-9]/.test(pw),
-    symbols: /[^A-Za-z0-9]/.test(pw),
+    symbols: [...pw].some((c) => SYMBOLS.includes(c)),
     common: pw.length > 0 && !COMMON.some((w) => lower.includes(w)),
     sequence: pw.length > 0 && !hasSequence(pw),
   };
@@ -85,8 +86,8 @@ export function analyzePassword(pw: string): AnalysisResult {
   const failed = RULES.filter((r) => !checks[r.id]);
 
   const entropy = pw.length * Math.log2(poolSize(pw) || 1);
-  // 9 chars × log2(94) ≈ 59 bits is the max possible in range
-  let score = pw ? Math.min(100, Math.round((entropy / 59) * 60 + (passedRules.length / RULES.length) * 40)) : 0;
+  const maxEntropy = MAX_LEN * Math.log2(62 + SYMBOLS.length);
+  let score = pw ? Math.min(100, Math.round((entropy / maxEntropy) * 60 + (passedRules.length / RULES.length) * 40)) : 0;
   if (!checks.common) score = Math.min(score, 20);
   if (!checks.length) score = Math.min(score, 45);
   if (!checks.sequence) score = Math.min(score, 60);
@@ -118,6 +119,7 @@ export function analyzePassword(pw: string): AnalysisResult {
     passedRules,
     errors,
     suggestions,
+    leakedPattern: pw.length > 0 && COMMON.some((word) => lower.includes(word)),
   };
 }
 
@@ -131,11 +133,13 @@ export function generatePassword(): string {
   };
   for (let attempt = 0; attempt < 50; attempt++) {
     const chars: string[] = sets.map((s) => s.charAt(rnd(s.length)));
-    const len = 8 + rnd(2);
+    const len = MIN_LEN + rnd(MAX_LEN - MIN_LEN + 1);
     while (chars.length < len) chars.push(all.charAt(rnd(all.length)));
     for (let i = chars.length - 1; i > 0; i--) {
       const j = rnd(i + 1);
-      const tmp = chars[i]!; chars[i] = chars[j]!; chars[j] = tmp;
+      const a = chars[i], b = chars[j];
+      if (a === undefined || b === undefined) continue;
+      chars[i] = b; chars[j] = a;
     }
     const pw = chars.join("");
     if (analyzePassword(pw).strength === "Strong") return pw;
