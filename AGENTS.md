@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Security engines live in browser-safe service modules, with explicitly configured optional POST endpoints and local fallbacks; this keeps the unconnected app functional without transmitting inputs by default.
+- The unified device-only audit stores masked identifiers and results, never full passwords or email bodies; legacy password logs are migrated and purged to minimize sensitive retention.

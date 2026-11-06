@@ -86,8 +86,8 @@
   --input: oklch(0.88 0.015 240);
   --ring: oklch(0.6 0.13 190);
   --s-very-weak: oklch(0.62 0.22 25);
-  --s-weak: oklch(0.7 0.18 50);
-  --s-moderate: oklch(0.8 0.16 90);
+  --s-weak: oklch(0.7 0.16 80);
+  --s-moderate: oklch(0.72 0.18 125);
   --s-strong: oklch(0.7 0.17 150);
   --glow: 0 0 0 1px color-mix(in oklab, var(--primary) 25%, transparent), 0 10px 40px -12px color-mix(in oklab, var(--primary) 35%, transparent);
   --grid-line: color-mix(in oklab, var(--foreground) 5%, transparent);
@@ -151,6 +151,7 @@
 @utility animate-pop { animation: pop-in 0.25s ease-out; }
 
 @layer base {
+  * { letter-spacing: 0; }
   * {
     border-color: var(--color-border);
   }
@@ -160,4 +161,8 @@
     background-color: var(--color-background);
     color: var(--color-foreground);
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
 }

@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as DocsRouteImport } from './routes/docs'
+import { Route as EmailCheckerRouteImport } from './routes/email-checker'
+import { Route as LinkCheckerRouteImport } from './routes/link-checker'
 import { Route as ApiAnalyzeRouteImport } from './routes/api/analyze'
 
 const IndexRoute = IndexRouteImport.update({
@@ -29,6 +31,16 @@ const DocsRoute = DocsRouteImport.update({
   path: '/docs',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EmailCheckerRoute = EmailCheckerRouteImport.update({
+  id: '/email-checker',
+  path: '/email-checker',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LinkCheckerRoute = LinkCheckerRouteImport.update({
+  id: '/link-checker',
+  path: '/link-checker',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAnalyzeRoute = ApiAnalyzeRouteImport.update({
   id: '/api/analyze',
   path: '/api/analyze',
@@ -39,12 +51,16 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
   '/docs': typeof DocsRoute
+  '/email-checker': typeof EmailCheckerRoute
+  '/link-checker': typeof LinkCheckerRoute
   '/api/analyze': typeof ApiAnalyzeRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
   '/docs': typeof DocsRoute
+  '/email-checker': typeof EmailCheckerRoute
+  '/link-checker': typeof LinkCheckerRoute
   '/api/analyze': typeof ApiAnalyzeRoute
 }
 export interface FileRoutesById {
@@ -52,20 +68,43 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/dashboard': typeof DashboardRoute
   '/docs': typeof DocsRoute
+  '/email-checker': typeof EmailCheckerRoute
+  '/link-checker': typeof LinkCheckerRoute
   '/api/analyze': typeof ApiAnalyzeRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/dashboard' | '/docs' | '/api/analyze'
+  fullPaths:
+    | '/'
+    | '/dashboard'
+    | '/docs'
+    | '/email-checker'
+    | '/link-checker'
+    | '/api/analyze'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/dashboard' | '/docs' | '/api/analyze'
-  id: '__root__' | '/' | '/dashboard' | '/docs' | '/api/analyze'
+  to:
+    | '/'
+    | '/dashboard'
+    | '/docs'
+    | '/email-checker'
+    | '/link-checker'
+    | '/api/analyze'
+  id:
+    | '__root__'
+    | '/'
+    | '/dashboard'
+    | '/docs'
+    | '/email-checker'
+    | '/link-checker'
+    | '/api/analyze'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DashboardRoute: typeof DashboardRoute
   DocsRoute: typeof DocsRoute
+  EmailCheckerRoute: typeof EmailCheckerRoute
+  LinkCheckerRoute: typeof LinkCheckerRoute
   ApiAnalyzeRoute: typeof ApiAnalyzeRoute
 }
 
@@ -92,6 +131,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DocsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/email-checker': {
+      id: '/email-checker'
+      path: '/email-checker'
+      fullPath: '/email-checker'
+      preLoaderRoute: typeof EmailCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/link-checker': {
+      id: '/link-checker'
+      path: '/link-checker'
+      fullPath: '/link-checker'
+      preLoaderRoute: typeof LinkCheckerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/analyze': {
       id: '/api/analyze'
       path: '/api/analyze'
@@ -106,6 +159,8 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardRoute: DashboardRoute,
   DocsRoute: DocsRoute,
+  EmailCheckerRoute: EmailCheckerRoute,
+  LinkCheckerRoute: LinkCheckerRoute,
   ApiAnalyzeRoute: ApiAnalyzeRoute,
 }
 export const routeTree = rootRouteImport
