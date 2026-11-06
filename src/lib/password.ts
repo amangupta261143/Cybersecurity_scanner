@@ -124,10 +124,10 @@ export function analyzePassword(pw: string): AnalysisResult {
 export function generatePassword(): string {
   const sets = ["ABCDEFGHJKLMNPQRSTUVWXYZ", "abcdefghijkmnpqrstuvwxyz", "23456789", "!@#$%^&*?+-="];
   const all = sets.join("");
-  const rnd = (n: number) => {
+  const rnd = (n: number): number => {
     const a = new Uint32Array(1);
     crypto.getRandomValues(a);
-    return a[0] % n;
+    return (a[0] ?? 0) % n;
   };
   for (let attempt = 0; attempt < 50; attempt++) {
     const chars = sets.map((s) => s[rnd(s.length)]);

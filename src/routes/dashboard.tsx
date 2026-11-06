@@ -57,7 +57,7 @@ function Dashboard() {
   const metrics = [
     { icon: Activity, label: "Passwords checked", value: total },
     { icon: Gauge, label: "Average strength", value: `${avg}%` },
-    { icon: ShieldAlert, label: "Top vulnerability", value: total && top.rate ? top.full : "—", small: true },
+    { icon: ShieldAlert, label: "Top vulnerability", value: total && top && top.rate ? top.full : "—", small: true },
     { icon: ShieldCheck, label: "Secure vs insecure", value: `${securePct}% / ${total ? 100 - securePct : 0}%` },
   ];
 
